@@ -381,6 +381,7 @@ struct LoginToggle: View {
             }
             if let note {
                 Text(note).font(.system(size: 11)).foregroundStyle(Palette.detail(.warn))
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(EdgeInsets(top: 0, leading: 10, bottom: 4, trailing: 10))
             }
         }

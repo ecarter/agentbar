@@ -42,6 +42,8 @@ struct Entry {
         } else if args.contains("--login-item") {
             print("bundle: \(Bundle.main.bundleURL.path)")
             print("installed copy: \(LoginItem.isInstalledCopy)")
+            if let problem = LoginItem.installProblem { print("not installed: \(problem)") }
+            if let other = LoginItem.otherCopy { print("another copy: \(other.path)") }
             print("launch at login: \(LoginItem.status)")
         } else if let i = args.firstIndex(of: "--render"), i + 1 < args.count {
             MainActor.assumeIsolated { render(to: URL(fileURLWithPath: args[i + 1])) }
