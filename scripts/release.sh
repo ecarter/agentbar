@@ -63,9 +63,21 @@ unmount() {
   rmdir $MOUNT 2>/dev/null || true
   MOUNT=
 }
+# A build stopped midway leaves its compiler running for a few seconds, and that would
+# write its output back, so anything that still names this run's folder goes first.
 cleanup() {
+  trap '' INT TERM
   unmount || true
-  [[ -z $WORK ]] || rm -rf $WORK
+  [[ -n $WORK ]] || return 0
+  local i
+  local -a pids
+  for i in {1..20}; do
+    pids=(${(f)"$(pgrep -f $WORK/ || true)"})
+    (( $#pids )) || break
+    kill $pids 2>/dev/null || true
+    sleep 0.25
+  done
+  rm -rf $WORK
 }
 trap cleanup EXIT
 trap 'exit 130' INT
