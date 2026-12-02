@@ -1,0 +1,64 @@
+#!/bin/bash
+# Builds AgentBar.app into .build/ (menu bar only, ad-hoc signed).
+# With --install, also replaces ~/Applications/AgentBar.app and opens it; that copy
+# registers itself to launch at login. It also installs ~/.local/bin/agentbar-run, the job
+# wrapper, with a rename so a job running the old copy is not disturbed. The wrapper is only
+# replaced when its bytes changed: after a replace, macOS kills the next launch of every agent
+# that runs it (Launch Constraint Violation), so each wrapped job loses one run.
+# The bundle identifier comes from $AGENTBAR_BUNDLE_ID, else from an untracked .bundle-id file
+# in the repo root, else com.example.agentbar. Keep it the same across builds: launch at login
+# and the app's settings are tied to it.
+# Usage: scripts/bundle.sh [--install]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+bundle_id=${AGENTBAR_BUNDLE_ID:-$(tr -d '[:space:]' < .bundle-id 2>/dev/null || true)}
+bundle_id=${bundle_id:-com.example.agentbar}
+swift build -c release
+app=.build/AgentBar.app
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS"
+cp .build/release/AgentBar "$app/Contents/MacOS/AgentBar"
+cat > "$app/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>$bundle_id</string>
+  <key>CFBundleName</key><string>Agents</string>
+  <key>CFBundleExecutable</key><string>AgentBar</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>0.1</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSUIElement</key><true/>
+</dict>
+</plist>
+PLIST
+codesign --force --sign - "$app"
+echo "built $app ($bundle_id)"
+
+if [[ "${1:-}" == "--install" ]]; then
+  scripts/test-wrapper.sh .build/release/agentbar-run
+  mkdir -p "$HOME/.local/bin"
+  if cmp -s .build/release/agentbar-run "$HOME/.local/bin/agentbar-run"; then
+    echo "unchanged $HOME/.local/bin/agentbar-run (left in place)"
+  else
+    cp .build/release/agentbar-run "$HOME/.local/bin/.agentbar-run.new"
+    mv -f "$HOME/.local/bin/.agentbar-run.new" "$HOME/.local/bin/agentbar-run"
+    echo "installed $HOME/.local/bin/agentbar-run; each wrapped agent's next launch may be killed by macOS once"
+  fi
+  dest="$HOME/Applications/AgentBar.app"
+  osascript -e "quit app id \"$bundle_id\"" 2>/dev/null || true
+  for _ in 1 2 3 4 5; do pgrep -f 'AgentBar.app/Contents/MacOS/AgentBar' >/dev/null || break; sleep 1; done
+  pkill -f 'AgentBar.app/Contents/MacOS/AgentBar' 2>/dev/null || true
+  mkdir -p "$HOME/Applications"
+  rm -rf "$dest"
+  ditto "$app" "$dest"
+  # Right after the old copy quits, LaunchServices can refuse the open (-600); retry until it runs.
+  for _ in 1 2 3 4 5 6; do
+    open "$dest" 2>/dev/null || true
+    sleep 2
+    pgrep -f "$dest/Contents/MacOS/AgentBar" >/dev/null && { echo "installed and running $dest"; exit 0; }
+  done
+  echo "installed $dest, but it did not start; open it by hand" >&2
+  exit 1
+fi

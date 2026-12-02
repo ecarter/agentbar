@@ -1,0 +1,69 @@
+gui/502/com.example.nightly-render = {
+	active count = 0
+	path = /Users/demo/Library/LaunchAgents/com.example.nightly-render.plist
+	type = LaunchAgent
+	state = not running
+
+	program = /bin/bash
+	arguments = {
+		/bin/bash
+		/Users/demo/src/nightly-render/render.sh
+	}
+
+	stdout path = /Users/demo/Library/Logs/nightly-render/render.log
+	stderr path = /Users/demo/Library/Logs/nightly-render/render.log
+	inherited environment = {
+		SSH_AUTH_SOCK => /var/run/com.apple.launchd.vjDERshlg0/Listeners
+	}
+
+	default environment = {
+		PATH => /usr/bin:/bin:/usr/sbin:/sbin
+	}
+
+	environment = {
+		OSLogRateLimit => 64
+		XPC_SERVICE_NAME => com.example.nightly-render
+	}
+
+	domain = gui/502 [100023]
+	asid = 100023
+	minimum runtime = 10
+	exit timeout = 5
+	nice = 10
+	runs = 0
+	last exit code = (never exited)
+
+	event triggers = {
+		com.example.nightly-render.268435472 => {
+			keepalive = 0
+			service = com.example.nightly-render
+			stream = com.apple.launchd.calendarinterval
+			monitor = com.apple.UserEventAgent-Aqua
+			descriptor = {
+				"Minute" => 30
+				"Hour" => 1
+			}
+		}
+	}
+
+	event channels = {
+		"com.apple.launchd.calendarinterval" = {
+			port = 0x0
+			active = 0
+			managed = 1
+			reset = 0
+			hide = 0
+			watching = 1
+		}
+	}
+
+	spawn type = daemon (3)
+	jetsam priority = 40
+	jetsam memory limit (active) = (unlimited)
+	jetsam memory limit (inactive) = (unlimited)
+	jetsamproperties category = daemon
+	jetsam thread limit = 32
+	cpumon = default
+
+	properties = inferred program | needs LWCR update | managed LWCR
+}

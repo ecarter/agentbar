@@ -1,0 +1,59 @@
+gui/502/local.bots = {
+	active count = 0
+	path = /Users/demo/Library/LaunchAgents/local.bots.plist
+	type = LaunchAgent
+	state = not running
+
+	program = /Users/demo/bin/start-bots.sh
+	arguments = {
+		/Users/demo/bin/start-bots.sh
+	}
+
+	stdout path = /Users/demo/Library/Logs/bots.launchd.log
+	stderr path = /Users/demo/Library/Logs/bots.launchd.log
+	inherited environment = {
+		SSH_AUTH_SOCK => /var/run/com.apple.launchd.vjDERshlg0/Listeners
+	}
+
+	default environment = {
+		PATH => /usr/bin:/bin:/usr/sbin:/sbin
+	}
+
+	environment = {
+		OSLogRateLimit => 64
+		XPC_SERVICE_NAME => local.bots
+	}
+
+	domain = gui/502 [100023]
+	asid = 100023
+	minimum runtime = 10
+	exit timeout = 5
+	runs = 1
+	last exit code = 0
+
+	resource coalition = {
+		ID = 1062
+		type = resource
+		state = active
+		active count = 1
+		name = local.bots
+	}
+
+	jetsam coalition = {
+		ID = 1063
+		type = jetsam
+		state = active
+		active count = 1
+		name = local.bots
+	}
+
+	spawn type = daemon (3)
+	jetsam priority = 40
+	jetsam memory limit (active) = (unlimited)
+	jetsam memory limit (inactive) = (unlimited)
+	jetsamproperties category = daemon
+	jetsam thread limit = 32
+	cpumon = default
+
+	properties = runatload | inferred program | managed LWCR
+}

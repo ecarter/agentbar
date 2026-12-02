@@ -1,0 +1,99 @@
+gui/502/com.example.media-server = {
+	active count = 1
+	path = /Users/demo/Library/LaunchAgents/com.example.media-server.plist
+	type = LaunchAgent
+	state = running
+
+	program = /opt/homebrew/bin/media-server
+	arguments = {
+		/opt/homebrew/bin/media-server
+		--configfile
+		/Users/demo/.config/media-server/config.toml
+	}
+
+	working directory = /Users/demo
+
+	stdout path = /Users/demo/Library/Logs/media-server.log
+	stderr path = /Users/demo/Library/Logs/media-server.log
+	inherited environment = {
+		SSH_AUTH_SOCK => /var/run/com.apple.launchd.vjDERshlg0/Listeners
+	}
+
+	default environment = {
+		PATH => /usr/bin:/bin:/usr/sbin:/sbin
+	}
+
+	environment = {
+		OSLogRateLimit => 64
+		XPC_SERVICE_NAME => com.example.media-server
+	}
+
+	domain = gui/502 [100023]
+	asid = 100023
+	minimum runtime = 10
+	exit timeout = 5
+	runs = 1
+	pid = 880
+	immediate reason = speculative
+	forks = 2
+	execs = 1
+	initialized = 1
+	trampolined = 1
+	started suspended = 0
+	proxy started suspended = 0
+	checked allocations = 0 (queried = 1)
+	checked allocations reason = no host
+	checked allocations flags = 0x0
+	last exit code = (never exited)
+
+	event triggers = {
+		com.apple.launchd.PathState => {
+			keepalive = 1
+			service = com.example.media-server
+			stream = com.apple.fsevents.matching
+			monitor = com.apple.UserEventAgent-Aqua
+			descriptor = {
+				"PathState" => {
+					"/Volumes/Media/Library" => true
+				}
+			}
+		}
+	}
+
+	event channels = {
+		"com.apple.fsevents.matching" = {
+			port = 0x98703
+			active = 0
+			managed = 1
+			reset = 0
+			hide = 0
+			watching = 0
+		}
+	}
+
+	resource coalition = {
+		ID = 1060
+		type = resource
+		state = active
+		active count = 1
+		name = com.example.media-server
+	}
+
+	jetsam coalition = {
+		ID = 1061
+		type = jetsam
+		state = active
+		active count = 1
+		name = com.example.media-server
+	}
+
+	spawn type = background (5)
+	jetsam priority = 40
+	jetsam memory limit (active) = (unlimited)
+	jetsam memory limit (inactive) = (unlimited)
+	jetsamproperties category = daemon
+	jetsam thread limit = 32
+	cpumon = default
+
+	properties = runatload | inferred program | managed LWCR | has LWCR
+}

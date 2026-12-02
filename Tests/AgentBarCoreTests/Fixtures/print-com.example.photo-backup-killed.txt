@@ -1,0 +1,104 @@
+gui/502/com.example.photo-backup = {
+	active count = 0
+	path = /Users/demo/Library/LaunchAgents/com.example.photo-backup.plist
+	type = LaunchAgent
+	state = not running
+
+	program = /Users/demo/.local/bin/agentbar-run
+	arguments = {
+		/Users/demo/.local/bin/agentbar-run
+		com.example.photo-backup
+		--
+		/usr/bin/caffeinate
+		-i
+		/bin/bash
+		/Users/demo/src/photo-backup/backup.sh
+	}
+
+	stdout path = /Users/demo/Library/Logs/photo-backup/backup.log
+	stderr path = /Users/demo/Library/Logs/photo-backup/backup.log
+	inherited environment = {
+		SSH_AUTH_SOCK => /var/run/com.apple.launchd.CJ0QVKM6c2/Listeners
+	}
+
+	default environment = {
+		PATH => /usr/bin:/bin:/usr/sbin:/sbin
+	}
+
+	environment = {
+		OSLogRateLimit => 64
+		XPC_SERVICE_NAME => com.example.photo-backup
+	}
+
+	LWCR = {
+		"reqs" => {
+			"cdhash" => {
+				"$in" => [
+					0 = 				]
+			}
+		}
+		"vers" => 1
+		"comp" => 1
+		"ccat" => 0
+	}
+
+	domain = gui/502 [102521]
+	asid = 102521
+	minimum runtime = 10
+	exit timeout = 5
+	nice = 10
+	runs = 2
+	last exit reason = OS_REASON_CODESIGNING
+
+	event triggers = {
+		com.example.photo-backup.268435504 => {
+			keepalive = 0
+			service = com.example.photo-backup
+			stream = com.apple.launchd.calendarinterval
+			monitor = com.apple.UserEventAgent-Aqua
+			descriptor = {
+				"Minute" => 0
+				"Hour" => 4
+			}
+		}
+	}
+
+	event channels = {
+		"com.apple.launchd.calendarinterval" = {
+			port = 0x1114b
+			active = 0
+			managed = 1
+			reset = 0
+			hide = 0
+			watching = 1
+		}
+	}
+
+	resource coalition = {
+		ID = 84641
+		type = resource
+		state = active
+		active count = 1
+		name = com.example.photo-backup
+	}
+
+	jetsam coalition = {
+		ID = 84642
+		type = jetsam
+		state = active
+		active count = 1
+		name = com.example.photo-backup
+	}
+
+	spawn type = daemon (3)
+	jetsam priority = 40
+	jetsam memory limit (active) = (unlimited)
+	jetsam memory limit (inactive) = (unlimited)
+	jetsamproperties category = daemon
+	jetsam thread limit = 32
+	cpumon = default
+	job state = spawn failed
+	sanitizer flags = 0x0
+
+	properties = inferred program | needs LWCR update | managed LWCR | has LWCR
+}

@@ -1,0 +1,71 @@
+gui/502/com.example.nightly-render-review = {
+	active count = 1
+	path = /Users/demo/Library/LaunchAgents/com.example.nightly-render-review.plist
+	type = LaunchAgent
+	state = running
+
+	program = /bin/bash
+	arguments = {
+		/bin/bash
+		/Users/demo/src/nightly-render/review-server.sh
+	}
+
+	stdout path = /Users/demo/Library/Logs/nightly-render/review.log
+	stderr path = /Users/demo/Library/Logs/nightly-render/review.log
+	inherited environment = {
+		SSH_AUTH_SOCK => /var/run/com.apple.launchd.vjDERshlg0/Listeners
+	}
+
+	default environment = {
+		PATH => /usr/bin:/bin:/usr/sbin:/sbin
+	}
+
+	environment = {
+		OSLogRateLimit => 64
+		XPC_SERVICE_NAME => com.example.nightly-render-review
+	}
+
+	domain = gui/502 [100023]
+	asid = 100023
+	minimum runtime = 60
+	exit timeout = 5
+	runs = 2
+	pid = 20797
+	immediate reason = inefficient
+	forks = 1279
+	execs = 1
+	initialized = 1
+	trampolined = 1
+	started suspended = 0
+	proxy started suspended = 0
+	checked allocations = 0 (queried = 1)
+	checked allocations reason = no host
+	checked allocations flags = 0x0
+	last exit code = 0
+
+	resource coalition = {
+		ID = 1024
+		type = resource
+		state = active
+		active count = 1
+		name = com.example.nightly-render-review
+	}
+
+	jetsam coalition = {
+		ID = 1025
+		type = jetsam
+		state = active
+		active count = 1
+		name = com.example.nightly-render-review
+	}
+
+	spawn type = daemon (3)
+	jetsam priority = 40
+	jetsam memory limit (active) = (unlimited)
+	jetsam memory limit (inactive) = (unlimited)
+	jetsamproperties category = daemon
+	jetsam thread limit = 32
+	cpumon = default
+
+	properties = keepalive | runatload | inferred program | managed LWCR | has LWCR
+}

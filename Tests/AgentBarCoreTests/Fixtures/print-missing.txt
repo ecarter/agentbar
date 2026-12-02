@@ -1,0 +1,2 @@
+Bad request.
+Could not find service "com.example.no-such-agent" in domain for user gui: 502
