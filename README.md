@@ -144,6 +144,12 @@ The binary has two modes for working without the menu:
 The menu states in `--render` use made-up example agents (`Sources/AgentBar/Demo.swift`);
 `docs/screenshot.jpg` is put together from two of them.
 
+## Releasing
+
+`scripts/release.sh` builds from a clean commit, signs the app and `agentbar-run` with a Developer ID and the hardened runtime, runs the tests and the launch and wrapper checks on the signed copies, notarizes and staples the app, packages both with the license as `.build/dist/AgentBar-<version>.dmg`, then signs, notarizes and staples the DMG. It doesn't publish or install anything. The top of the script lists the one-time setup; the version is set in `scripts/bundle.sh`, and it refuses the `com.example` identifier.
+
+`scripts/release.sh --dry-run` does the same build, checks and packaging with an ad hoc signature, sends nothing to Apple and needs no certificate. A run that stops early leaves at most a DMG named `-unverified`.
+
 ## Configuration
 
 AgentBar finds agents itself: it reads every plist in `~/Library/LaunchAgents`. A plist with
