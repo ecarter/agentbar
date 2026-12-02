@@ -121,9 +121,10 @@ Needs macOS 14 and Swift 6 (Xcode or the command line tools).
 scripts/bundle.sh --install   # builds, replaces ~/Applications/AgentBar.app and starts it
 ```
 
-A copy in `/Applications` or `~/Applications` registers itself to launch at login the first time it runs. The
-"Launch at login" item in the menu turns that off (and the choice sticks), and shows the reason
-if macOS refuses. `--install` also updates a running copy: it quits it, swaps the app and starts
+A copy in `/Applications` or `~/Applications` registers itself to launch at login the first time it
+runs. Keep only one: with two, neither registers itself, and `--install` stops if there is one in
+`/Applications`. The "Launch at login" item in the menu turns it off (and the choice sticks), and
+shows the reason if it can't be turned on. Turning it off in System Settings > Login Items sticks too. `--install` also updates a running copy: it quits it, swaps the app and starts
 the new one. Plain `scripts/bundle.sh` only builds `.build/AgentBar.app`, which never registers
 itself, since that copy is replaced on every build.
 
@@ -132,7 +133,8 @@ The app's bundle identifier defaults to `com.example.agentbar`. To use your own,
 by git). Keep it the same from one build to the next: launch at login and the app's settings are
 tied to it.
 
-Check the registration with `~/Applications/AgentBar.app/Contents/MacOS/AgentBar --login-item`.
+Check the registration with `AgentBar.app/Contents/MacOS/AgentBar --login-item` in whichever
+Applications folder holds it.
 
 The binary has two modes for working without the menu:
 

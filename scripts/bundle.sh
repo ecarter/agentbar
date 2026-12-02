@@ -11,6 +11,10 @@
 # Usage: scripts/bundle.sh [--install]
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if [[ "${1:-}" == "--install" && -e /Applications/AgentBar.app ]]; then
+  echo "AgentBar.app is already in /Applications; remove it first, or both copies would launch at login" >&2
+  exit 1
+fi
 bundle_id=${AGENTBAR_BUNDLE_ID:-$(tr -d '[:space:]' < .bundle-id 2>/dev/null || true)}
 bundle_id=${bundle_id:-com.example.agentbar}
 swift build -c release
