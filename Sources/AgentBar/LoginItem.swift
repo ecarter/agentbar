@@ -1,15 +1,16 @@
+import AgentBarCore
 import Foundation
 import ServiceManagement
 
-/// Launch at login, through SMAppService. On by default once the app runs from ~/Applications;
-/// switching it off in the menu is remembered so launch does not turn it back on. A build run
-/// from .build/ never registers itself, since bundle.sh replaces that copy on every build.
+/// Launch at login, through SMAppService. On by default once the app runs from /Applications or
+/// ~/Applications; switching it off in the menu is remembered so launch does not turn it back on.
+/// A build run from .build/ never registers itself, since bundle.sh replaces that copy on every
+/// build.
 enum LoginItem {
-    static let installedURL = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Applications/AgentBar.app")
     private static let offKey = "loginItemOff"
 
     static var isInstalledCopy: Bool {
-        Bundle.main.bundleURL.resolvingSymlinksInPath().path == installedURL.resolvingSymlinksInPath().path
+        InstallLocation.isInstalled(Bundle.main.bundleURL, home: URL(fileURLWithPath: NSHomeDirectory()))
     }
 
     static var on: Bool { SMAppService.mainApp.status == .enabled }
@@ -28,7 +29,7 @@ enum LoginItem {
     @discardableResult
     static func set(_ on: Bool) -> String? {
         UserDefaults.standard.set(!on, forKey: offKey)
-        if on && !isInstalledCopy { return "Install it first: scripts/bundle.sh --install" }
+        if on && !isInstalledCopy { return "Move AgentBar to the Applications folder first" }
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {

@@ -121,7 +121,7 @@ Needs macOS 14 and Swift 6 (Xcode or the command line tools).
 scripts/bundle.sh --install   # builds, replaces ~/Applications/AgentBar.app and starts it
 ```
 
-The copy in `~/Applications` registers itself to launch at login the first time it runs. The
+A copy in `/Applications` or `~/Applications` registers itself to launch at login the first time it runs. The
 "Launch at login" item in the menu turns that off (and the choice sticks), and shows the reason
 if macOS refuses. `--install` also updates a running copy: it quits it, swaps the app and starts
 the new one. Plain `scripts/bundle.sh` only builds `.build/AgentBar.app`, which never registers
