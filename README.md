@@ -115,7 +115,8 @@ it runs the real job.
 
 ## Build and run
 
-Needs macOS 14 and Swift 6 (Xcode or the command line tools).
+Needs macOS 14 and Swift 6 (Xcode or the command line tools). The app icon is only
+built with Xcode; its picture is drawn by `scripts/icon.py`.
 
 ```sh
 scripts/bundle.sh --install   # builds, replaces ~/Applications/AgentBar.app and starts it

@@ -170,6 +170,9 @@ made=$(plutil -extract CFBundleShortVersionString raw $APP/Contents/Info.plist)
 [[ $made == $VERSION ]] || fail "the app was built as version $made, not $VERSION"
 built=$(plutil -extract CFBundleIdentifier raw $APP/Contents/Info.plist)
 [[ $built == $BUNDLE_ID ]] || fail "the app was built as $built, not $BUNDLE_ID"
+for f in AppIcon.icns Assets.car; do
+  [[ -s $APP/Contents/Resources/$f ]] || fail "the app has no $f (the icon needs Xcode's actool)"
+done
 
 binary=$APP/Contents/MacOS/AgentBar
 for b in $binary $RUN; do

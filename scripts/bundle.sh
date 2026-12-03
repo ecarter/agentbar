@@ -30,6 +30,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleIdentifier</key><string>$bundle_id</string>
   <key>CFBundleName</key><string>Agents</string>
   <key>CFBundleExecutable</key><string>AgentBar</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleIconName</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.1</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
@@ -37,6 +39,17 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
+# The icon is compiled by actool, which only comes with Xcode. With just the command line tools
+# the app is built without it.
+if xcrun --find actool >/dev/null 2>&1; then
+  mkdir -p "$app/Contents/Resources"
+  icon=$(mktemp -d -t agentbar-icon)
+  xcrun actool "$PWD/Assets/AppIcon.icon" --compile "$PWD/$app/Contents/Resources" --platform macosx \
+    --minimum-deployment-target 14.0 --app-icon AppIcon --output-partial-info-plist "$icon/partial.plist" >/dev/null
+  rm -rf "${icon:?}"
+else
+  echo "no actool (it needs Xcode): building without the app icon" >&2
+fi
 codesign --force --sign - "$app"
 echo "built $app ($bundle_id)"
 
