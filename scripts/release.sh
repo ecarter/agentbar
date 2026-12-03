@@ -155,11 +155,12 @@ if [[ -z $DRY ]]; then
   # A build number that doesn't go up would never be offered as an update.
   code=$(curl -sL -m 30 -o $WORK/live.xml -w '%{http_code}' $FEED_URL) || code=none
   if [[ $code == 200 ]]; then
-    live=$(sed -nE 's#.*<sparkle:version>([0-9]+)</sparkle:version>.*#\1#p' $WORK/live.xml | sort -n | tail -1)
+    live=$(grep -oE '<sparkle:version>[0-9]+<' $WORK/live.xml | tr -dc '0-9\n' | sort -n | tail -1) || live=
     [[ -n $live ]] || fail "the live feed at $FEED_URL names no version"
     (( BUILD > live )) || fail "build $BUILD is not above the live feed's $live; raise CFBundleVersion in scripts/bundle.sh"
   else
-    [[ -n ${FIRST_FEED:-} ]] || fail "couldn't read the live feed ($code at $FEED_URL); FIRST_FEED=1 if there is none yet"
+    # Only "not found" can mean there is none; anything else is a feed that couldn't be read.
+    [[ $code == 404 && -n ${FIRST_FEED:-} ]] || fail "couldn't read the live feed ($code at $FEED_URL); FIRST_FEED=1 if it's a 404 and there is none yet"
   fi
 fi
 
