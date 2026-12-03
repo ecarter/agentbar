@@ -8,6 +8,8 @@
 # The bundle identifier comes from $AGENTBAR_BUNDLE_ID, else from an untracked .bundle-id file
 # in the repo root, else com.example.agentbar. Keep it the same across builds: launch at login
 # and the app's settings are tied to it.
+# $AGENTBAR_FEED_URL and $AGENTBAR_ED_KEY, which only release.sh sets, make a copy that updates
+# itself; without them the app has no updater, so a build never replaces itself with a release.
 # Usage: scripts/bundle.sh [--install]
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -20,8 +22,24 @@ bundle_id=${bundle_id:-com.example.agentbar}
 swift build -c release
 app=.build/AgentBar.app
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks"
 cp .build/release/AgentBar "$app/Contents/MacOS/AgentBar"
+# Sparkle without its XPC services, which only a sandboxed app uses.
+ditto .build/release/Sparkle.framework "$app/Contents/Frameworks/Sparkle.framework"
+rm -rf "$app/Contents/Frameworks/Sparkle.framework/XPCServices" \
+  "$app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices"
+mkdir -p "$app/Contents/Resources"
+cp .build/artifacts/sparkle/Sparkle/LICENSE "$app/Contents/Resources/Sparkle-LICENSE.txt"
+updates=
+if [[ -n "${AGENTBAR_FEED_URL:-}" ]]; then
+  updates="
+  <key>SUFeedURL</key><string>$AGENTBAR_FEED_URL</string>
+  <key>SUPublicEDKey</key><string>$AGENTBAR_ED_KEY</string>
+  <key>SUEnableAutomaticChecks</key><true/>
+  <key>SUAllowsAutomaticUpdates</key><false/>
+  <key>SUVerifyUpdateBeforeExtraction</key><true/>
+  <key>SURequireSignedFeed</key><true/>"
+fi
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -33,16 +51,16 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleIconName</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.2</string>
+  <key>CFBundleShortVersionString</key><string>0.3</string>
+  <key>CFBundleVersion</key><string>3</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
-  <key>LSUIElement</key><true/>
+  <key>LSUIElement</key><true/>$updates
 </dict>
 </plist>
 PLIST
 # The icon is compiled by actool, which only comes with Xcode. With just the command line tools
 # the app is built without it.
 if xcrun --find actool >/dev/null 2>&1; then
-  mkdir -p "$app/Contents/Resources"
   icon=$(mktemp -d -t agentbar-icon)
   xcrun actool "$PWD/Assets/AppIcon.icon" --compile "$PWD/$app/Contents/Resources" --platform macosx \
     --minimum-deployment-target 14.0 --app-icon AppIcon --output-partial-info-plist "$icon/partial.plist" >/dev/null
@@ -50,6 +68,7 @@ if xcrun --find actool >/dev/null 2>&1; then
 else
   echo "no actool (it needs Xcode): building without the app icon" >&2
 fi
+codesign --force --sign - "$app/Contents/Frameworks/Sparkle.framework"
 codesign --force --sign - "$app"
 echo "built $app ($bundle_id)"
 

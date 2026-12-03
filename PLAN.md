@@ -59,7 +59,7 @@ change to red.
 
 ## Build
 
-SwiftUI `MenuBarExtra` in a Swift package, no third-party dependencies. A script bundles it to
+SwiftUI `MenuBarExtra` in a Swift package. The one third-party dependency is Sparkle, for updates. A script bundles it to
 `~/Applications/AgentBar.app` (LSUIElement, ad-hoc signed) and it registers for launch at login
 with `SMAppService`. Polls every 30 s and watches the run log folder.
 
@@ -77,5 +77,8 @@ with `SMAppService`. Polls every 30 s and watches the run log folder.
 - Disable is `bootout` plus `disable`, so the agent stays off at login; Enable reverses both.
 - A review page is better as its own KeepAlive LaunchAgent than as a bare port, so AgentBar can
   watch and restart it.
+- Updates (Sparkle) only exist in a release: a local build has no feed address, so it never
+  replaces itself. A found update is a row in the menu, never a window, a badge or an install
+  without a click. `agentbar-run` sits outside the app and is not updated.
 - Launch at login is on by default for the installed copy and can be switched off; a `.build/`
   copy never registers, since every build replaces it.
