@@ -3,3 +3,4 @@
 *.app/
 design/
 .bundle-id
+.update-feed

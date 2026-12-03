@@ -20,6 +20,13 @@
 # The bundle identifier comes from $AGENTBAR_BUNDLE_ID or .bundle-id, as in
 # bundle.sh, but a release refuses the com.example default.
 #
+# Updates: the feed address and public key come from $AGENTBAR_FEED_URL and $AGENTBAR_ED_KEY, or
+# from an untracked .update-feed file (line 1 the address, line 2 the key). The private key is in
+# the login keychain, made once with Sparkle's generate_keys. The signed feed and the DMG it
+# points to land in .build/dist/feed-<version>/ for scripts/stage-update.sh; CFBundleVersion in
+# bundle.sh has to go up each time, and is compared with the live feed.
+# FIRST_FEED=1              allows a release when there is no live feed yet
+#
 # DEVELOPER_ID=<sha-1>      picks a certificate when there are several
 # NOTARY_PROFILE=<name>     picks another notarytool profile
 set -euo pipefail
@@ -45,6 +52,14 @@ if [[ -z $BUNDLE_ID && -f $ROOT/.bundle-id ]]; then
   BUNDLE_ID=$(tr -d '[:space:]' < $ROOT/.bundle-id)
 fi
 [[ -n $BUNDLE_ID && $BUNDLE_ID != com.example.* ]] || fail "set AGENTBAR_BUNDLE_ID (or .bundle-id) to a real identifier"
+
+FEED_URL=${AGENTBAR_FEED_URL:-} ED_KEY=${AGENTBAR_ED_KEY:-}
+if [[ -z $FEED_URL && -f $ROOT/.update-feed ]]; then
+  FEED_URL=$(sed -n 1p $ROOT/.update-feed | tr -d '[:space:]')
+  ED_KEY=$(sed -n 2p $ROOT/.update-feed | tr -d '[:space:]')
+fi
+[[ $FEED_URL == https://?*/?*.xml ]] || fail "set AGENTBAR_FEED_URL (or .update-feed) to an https address of an .xml file"
+[[ $(print -rn -- $ED_KEY | base64 -D 2>/dev/null | wc -c) -eq 32 ]] || fail "AGENTBAR_ED_KEY isn't a 32-byte key"
 
 COMMIT=$(git -C $ROOT rev-parse HEAD)
 changes=$(git -C $ROOT status --porcelain)
@@ -103,6 +118,22 @@ FINAL=$OUT/AgentBar-$VERSION${DRY:+-dryrun}.dmg
 # leaves nothing that looks ready to share.
 DMG=${FINAL%.dmg}-unverified.dmg
 
+BUILD=$(sed -nE 's#.*<key>CFBundleVersion</key><string>([^<]*)</string>.*#\1#p' $SRC/scripts/bundle.sh)
+[[ $BUILD =~ '^[1-9][0-9]*$' ]] || fail "odd build number in scripts/bundle.sh: $BUILD"
+FEED=$OUT/feed-$VERSION
+[[ -n $DRY || ! -e $FEED ]] || fail "$FEED exists; move it away"
+if [[ -z $DRY ]]; then
+  # A build number that doesn't go up would never be offered as an update.
+  code=$(curl -sL -m 30 -o $WORK/live.xml -w '%{http_code}' $FEED_URL) || code=none
+  if [[ $code == 200 ]]; then
+    live=$(sed -nE 's#.*<sparkle:version>([0-9]+)</sparkle:version>.*#\1#p' $WORK/live.xml | sort -n | tail -1)
+    [[ -n $live ]] || fail "the live feed at $FEED_URL names no version"
+    (( BUILD > live )) || fail "build $BUILD is not above the live feed's $live; raise CFBundleVersion in scripts/bundle.sh"
+  else
+    [[ -n ${FIRST_FEED:-} ]] || fail "couldn't read the live feed ($code at $FEED_URL); FIRST_FEED=1 if there is none yet"
+  fi
+fi
+
 if [[ -z $DRY ]]; then
   IDENTITY=${DEVELOPER_ID:-}
   if [[ -z $IDENTITY ]]; then
@@ -158,7 +189,13 @@ notarize() {
 }
 
 step "Building"
-AGENTBAR_BUNDLE_ID=$BUNDLE_ID $SRC/scripts/bundle.sh
+AGENTBAR_BUNDLE_ID=$BUNDLE_ID AGENTBAR_FEED_URL=$FEED_URL AGENTBAR_ED_KEY=$ED_KEY $SRC/scripts/bundle.sh
+SPARKLE_BIN=$SRC/.build/artifacts/sparkle/Sparkle/bin
+[[ -x $SPARKLE_BIN/generate_appcast ]] || fail "Sparkle's tools aren't in $SPARKLE_BIN"
+if [[ -z $DRY ]]; then
+  # May ask for the keychain password the first time.
+  [[ $($SPARKLE_BIN/generate_keys -p) == $ED_KEY ]] || fail "the keychain's update key isn't the one in the app"
+fi
 mkdir $WORK/stage
 ditto --norsrc --noextattr $SRC/.build/AgentBar.app $APP
 cp $SRC/.build/release/agentbar-run $RUN
@@ -170,9 +207,14 @@ made=$(plutil -extract CFBundleShortVersionString raw $APP/Contents/Info.plist)
 [[ $made == $VERSION ]] || fail "the app was built as version $made, not $VERSION"
 built=$(plutil -extract CFBundleIdentifier raw $APP/Contents/Info.plist)
 [[ $built == $BUNDLE_ID ]] || fail "the app was built as $built, not $BUNDLE_ID"
+for pair in "CFBundleVersion $BUILD" "SUFeedURL $FEED_URL" "SUPublicEDKey $ED_KEY" "SURequireSignedFeed true" "SUVerifyUpdateBeforeExtraction true"; do
+  got=$(plutil -extract ${pair%% *} raw $APP/Contents/Info.plist 2>/dev/null) || got=missing
+  [[ $got == ${pair#* } ]] || fail "the app's ${pair%% *} is $got, not ${pair#* }"
+done
 for f in AppIcon.icns Assets.car; do
   [[ -s $APP/Contents/Resources/$f ]] || fail "the app has no $f (the icon needs Xcode's actool)"
 done
+[[ -s $APP/Contents/Resources/Sparkle-LICENSE.txt ]] || fail "Sparkle's license isn't in the app"
 
 binary=$APP/Contents/MacOS/AgentBar
 for b in $binary $RUN; do
@@ -188,12 +230,32 @@ hits=$(grep -rlaF -- $ROOT $APP $RUN || true)
 [[ -z $hits ]] || fail "the build contains its source folder's path: ${hits//$WORK\/stage\//}"
 
 step "Signing"
+# Sparkle ships signed ad hoc; its parts are signed from the inside out, never with --deep.
+SPARKLE=$APP/Contents/Frameworks/Sparkle.framework
+[[ ! -e $SPARKLE/Versions/B/XPCServices ]] || fail "Sparkle's XPC services are still in the app"
 sign $RUN --identifier $BUNDLE_ID.run
-sign $APP
+sign $SPARKLE/Versions/B/Autoupdate
+sign $SPARKLE/Versions/B/Updater.app
+sign $SPARKLE
+if [[ -n $DRY ]]; then
+  # An ad hoc signature has no team, so the hardened runtime would refuse to load Sparkle.
+  print '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>com.apple.security.cs.disable-library-validation</key><true/></dict></plist>' >$WORK/dry.entitlements
+  sign $APP --entitlements $WORK/dry.entitlements
+else
+  sign $APP
+fi
 codesign --verify --strict $RUN
 codesign --verify --deep --strict $APP
 inspect $RUN
-inspect $APP
+for part in $SPARKLE/Versions/B/Autoupdate $SPARKLE/Versions/B/Updater.app $SPARKLE $APP; do
+  inspect $part
+done
+if [[ -z $DRY ]]; then
+  team=$(codesign -d --verbose=2 $APP 2>&1 | sed -n 's/^TeamIdentifier=//p')
+  for part in $RUN $SPARKLE/Versions/B/Autoupdate $SPARKLE/Versions/B/Updater.app $SPARKLE; do
+    [[ $(codesign -d --verbose=2 $part 2>&1 | sed -n 's/^TeamIdentifier=//p') == $team ]] || fail "${part:t} isn't signed by team $team"
+  done
+fi
 
 # The signed copies, with their state in throwaway folders. None of this installs
 # anything, starts the menu bar or touches the running app.
@@ -257,10 +319,27 @@ fi
 # Every check has passed, and the DMG is read-only, so a volume that won't go isn't a failure.
 unmount || print -u2 "release.sh: couldn't unmount $MOUNT; eject it by hand"
 [[ -n $DRY || ! -e $FINAL ]] || fail "$FINAL appeared during the run; left as $DMG"
+
+# The feed, signed like the DMG. Sparkle's own tool checks both signatures afterwards.
+if [[ -z $DRY ]]; then
+  step "Signing the update feed"
+  feed=$WORK/feed
+  mkdir $feed
+  cp $DMG $feed/${FINAL:t}
+  $SPARKLE_BIN/generate_appcast --maximum-deltas 0 --download-url-prefix ${FEED_URL%/*}/ -o $feed/${FEED_URL:t} $feed
+  signature=$(sed -nE 's#.*sparkle:edSignature="([^"]+)".*#\1#p' $feed/${FEED_URL:t})
+  [[ -n $signature ]] || fail "the feed has no signature for the DMG"
+  $SPARKLE_BIN/sign_update --verify $feed/${FINAL:t} $signature || fail "the DMG's update signature doesn't verify"
+  $SPARKLE_BIN/sign_update --verify $feed/${FEED_URL:t} || fail "the feed's signature doesn't verify"
+  grep -q "<sparkle:version>$BUILD</sparkle:version>" $feed/${FEED_URL:t} || fail "the feed doesn't name build $BUILD"
+  grep -qF "url=\"${FEED_URL%/*}/${FINAL:t}\"" $feed/${FEED_URL:t} || fail "the feed doesn't point to ${FEED_URL%/*}/${FINAL:t}"
+  mv $feed $FEED
+fi
 mv $DMG $FINAL
 
 print
 [[ -z $DRY ]] || print "DRY RUN: ad hoc signature, not notarized. Don't share this one."
 print "dmg:     $FINAL"
+[[ -n $DRY ]] || print "feed:    $FEED"
 print "commit:  ${COMMIT[1,7]}${changes:+, with uncommitted changes}"
 print "sha-256: $(shasum -a 256 $FINAL | cut -d' ' -f1)"
