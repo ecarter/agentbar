@@ -8,7 +8,10 @@
 #
 # It builds an export of the commit, not the working folder, so nothing that changes
 # there meanwhile gets in. (A dry run with uncommitted changes builds the folder.)
-# A finished DMG is never overwritten or deleted, except a dry run's by the next one.
+# A finished DMG is never overwritten or deleted, except a dry run's by the next one. Beside it
+# goes a record of its version, build, commit and SHA-256. One run at a time.
+#
+# A real run is only of main, as pushed. The app's Info.plist has the commit (AgentBarCommit).
 #
 # Once, before the first real run:
 #   1. Create a "Developer ID Application" certificate (Xcode > Settings >
@@ -29,11 +32,14 @@
 #
 # DEVELOPER_ID=<sha-1>      picks a certificate when there are several
 # NOTARY_PROFILE=<name>     picks another notarytool profile
+# NOTARY_TIMEOUT=<2h>       waits longer than an hour for each of Apple's two verdicts
 set -euo pipefail
 
 ROOT=${0:A:h:h}
 OUT=$ROOT/.build/dist
 PROFILE=${NOTARY_PROFILE:-notary}
+TIMEOUT=${NOTARY_TIMEOUT:-1h}
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
 fail() { print -u2 "release.sh: $*"; exit 1 }
 step() { print "== $*" }
@@ -64,11 +70,22 @@ fi
 COMMIT=$(git -C $ROOT rev-parse HEAD)
 changes=$(git -C $ROOT status --porcelain)
 [[ -n $DRY || -z $changes ]] || fail "uncommitted changes; a release is built from a commit"
+if [[ -z $DRY ]]; then
+  branch=$(git -C $ROOT symbolic-ref --quiet --short HEAD) || branch="no branch"
+  [[ $branch == main ]] || fail "on $branch; a release is built from main"
+  pushed=$(git -C $ROOT ls-remote origin refs/heads/main | cut -f1) || fail "can't read main from origin"
+  [[ $COMMIT == $pushed ]] || fail "main isn't what origin has; push or pull first"
+fi
 
 # Everything temporary goes in $WORK and is removed on the way out.
-WORK= MOUNT=
+WORK= MOUNT= SRC=
 unmount() {
   [[ -n $MOUNT ]] || return 0
+  if [[ ! -d $MOUNT || $(stat -f %d $MOUNT) == $(stat -f %d ${MOUNT:h}) ]]; then  # nothing mounted on it
+    rmdir $MOUNT 2>/dev/null || true
+    MOUNT=
+    return 0
+  fi
   local i
   for i in 1 2 3 4 5; do  # Spotlight and the like can hold a fresh volume for a moment
     if hdiutil detach -quiet $MOUNT 2>/dev/null; then rmdir $MOUNT 2>/dev/null || true; MOUNT=; return 0; fi
@@ -92,6 +109,11 @@ cleanup() {
     kill $pids 2>/dev/null || true
     sleep 0.25
   done
+  # Building and running the app tells the system about copies that go with the folder.
+  local made
+  for made in $WORK/stage/AgentBar.app $SRC/.build/AgentBar.app; do
+    $LSREGISTER -u $made 2>/dev/null || true
+  done
   rm -rf $WORK
 }
 trap cleanup EXIT
@@ -99,6 +121,10 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 mkdir -p $OUT
+# Held until the script ends, however it ends.
+zmodload zsh/system
+: >>$OUT/.lock
+zsystem flock -t 0 $OUT/.lock 2>/dev/null || fail "another run is going"
 WORK=$(mktemp -d $OUT/work.XXXXXX)
 SRC=$WORK/src
 if [[ -z $changes ]]; then
@@ -113,7 +139,10 @@ RUN=$WORK/stage/agentbar-run
 VERSION=$(sed -nE 's#.*<key>CFBundleShortVersionString</key><string>([^<]*)</string>.*#\1#p' $SRC/scripts/bundle.sh)
 [[ $VERSION =~ '^[0-9]+(\.[0-9]+)*$' ]] || fail "odd version in scripts/bundle.sh: $VERSION"
 FINAL=$OUT/AgentBar-$VERSION${DRY:+-dryrun}.dmg
-[[ -n $DRY || ! -e $FINAL ]] || fail "$FINAL exists; raise the version, or move it away"
+RECORD=${FINAL%.dmg}.txt
+for f in $FINAL $RECORD; do
+  [[ -n $DRY || ! -e $f ]] || fail "$f exists; raise the version, or move it away"
+done
 # Renamed to FINAL only once every check has passed, so a run that stops early
 # leaves nothing that looks ready to share.
 DMG=${FINAL%.dmg}-unverified.dmg
@@ -172,19 +201,23 @@ inspect() {
   fi
 }
 
-# Submits $1 and waits. Reads the verdict itself instead of trusting the exit code,
-# and shows Apple's log for any other verdict, however notarytool exits.
+# Submits $1, says its id, and waits up to $TIMEOUT. Reads the verdict itself instead of trusting
+# the exit code, and shows Apple's log for any other verdict, however notarytool exits.
 notarize() {
   local reply id verdict rc=0
-  reply=$(xcrun notarytool submit $1 --keychain-profile $PROFILE --wait --output-format json) || rc=$?
+  reply=$(xcrun notarytool submit $1 --keychain-profile $PROFILE --no-wait --output-format json) || rc=$?
   id=$(print -r -- $reply | plutil -extract id raw -o - - 2>/dev/null) || id=
+  if (( rc != 0 )) || [[ -z $id ]]; then
+    print -u2 -r -- "${reply:-no reply from notarytool}"
+    fail "${1:t}: couldn't submit it (notarytool exit $rc)"
+  fi
+  print "submission $id (if this run stops: xcrun notarytool info $id --keychain-profile $PROFILE)"
+  reply=$(xcrun notarytool wait $id --keychain-profile $PROFILE --timeout $TIMEOUT --output-format json) || rc=$?
   verdict=$(print -r -- $reply | plutil -extract status raw -o - - 2>/dev/null) || verdict=
   if (( rc == 0 )) && [[ $verdict == Accepted ]]; then return 0; fi
-  if [[ -n $id ]]; then
-    xcrun notarytool log $id --keychain-profile $PROFILE >&2 || true
-  else
-    print -u2 -r -- "${reply:-no reply from notarytool}"
-  fi
+  # (Anything but a verdict: Apple may still be at it, and there's no log yet.)
+  [[ $verdict == (Invalid|Rejected) ]] || fail "${1:t}: no clear verdict, waiting up to $TIMEOUT (status ${verdict:-none}, notarytool exit $rc); submission $id may still be going"
+  xcrun notarytool log $id --keychain-profile $PROFILE >&2 || true
   fail "${1:t}: notarization ended as ${verdict:-unknown} (notarytool exit $rc)"
 }
 
@@ -223,11 +256,13 @@ done
 # Debug symbols name every source file by its full path. Signing comes later, so
 # the signatures this breaks don't matter. /Users/demo is the made-up home in
 # Demo.swift.
-strip -S $binary $RUN 2>/dev/null
+stripped=$(strip -S $binary $RUN 2>&1) || fail "strip failed: $stripped"
 homes=$(grep -rhaoE '/Users/[A-Za-z0-9._-]+' $APP $RUN | sort -u | grep -vx /Users/demo || true)
 [[ -z $homes ]] || fail "the build contains a home folder path: $homes"
 hits=$(grep -rlaF -- $ROOT $APP $RUN || true)
 [[ -z $hits ]] || fail "the build contains its source folder's path: ${hits//$WORK\/stage\//}"
+
+plutil -replace AgentBarCommit -string $COMMIT${changes:+-changed} $APP/Contents/Info.plist
 
 step "Signing"
 # Sparkle ships signed ad hoc; its parts are signed from the inside out, never with --deep.
@@ -299,11 +334,12 @@ fi
 # Check the copy people will get, from the DMG itself.
 step "Checking the DMG"
 hdiutil verify -quiet $DMG
-mnt=$(mktemp -d)
-hdiutil attach -quiet -nobrowse -readonly -mountpoint $mnt $DMG || { rmdir $mnt; fail "couldn't mount the DMG" }
-MOUNT=$mnt
+MOUNT=$(mktemp -d)  # set first, so a run stopped while it mounts still unmounts it
+hdiutil attach -quiet -nobrowse -readonly -mountpoint $MOUNT $DMG || fail "couldn't mount the DMG"
 codesign --verify --deep --strict $MOUNT/AgentBar.app
 codesign --verify --strict $MOUNT/agentbar-run
+[[ $(plutil -extract CFBundleVersion raw $MOUNT/AgentBar.app/Contents/Info.plist) == $BUILD ]] || fail "the app in the DMG isn't build $BUILD"
+[[ $(plutil -extract AgentBarCommit raw $MOUNT/AgentBar.app/Contents/Info.plist) == $COMMIT${changes:+-changed} ]] || fail "the app in the DMG doesn't name its commit"
 for f in Applications LICENSE.txt; do
   [[ -e $MOUNT/$f ]] || fail "missing from the DMG: $f"
 done
@@ -335,11 +371,24 @@ if [[ -z $DRY ]]; then
   grep -qF "url=\"${FEED_URL%/*}/${FINAL:t}\"" $feed/${FEED_URL:t} || fail "the feed doesn't point to ${FEED_URL%/*}/${FINAL:t}"
   mv $feed $FEED
 fi
+SHA=$(shasum -a 256 $DMG | cut -d' ' -f1)
+{
+  print "version: $VERSION"
+  print "build: $BUILD"
+  print "commit: $COMMIT${changes:+, with uncommitted changes}"
+  print "sha-256: $SHA"
+  print "made: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  [[ -z $DRY ]] || print "dry run: ad hoc signature, not notarized"
+} >$WORK/record
+# The record first: no finished DMG is without one.
+mv $WORK/record $RECORD
 mv $DMG $FINAL
 
 print
 [[ -z $DRY ]] || print "DRY RUN: ad hoc signature, not notarized. Don't share this one."
 print "dmg:     $FINAL"
 [[ -n $DRY ]] || print "feed:    $FEED"
+print "record:  $RECORD"
+print "build:   $BUILD"
 print "commit:  ${COMMIT[1,7]}${changes:+, with uncommitted changes}"
-print "sha-256: $(shasum -a 256 $FINAL | cut -d' ' -f1)"
+print "sha-256: $SHA"
