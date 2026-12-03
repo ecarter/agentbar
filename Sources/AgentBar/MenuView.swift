@@ -105,7 +105,7 @@ struct MenuView: View {
             ChooseAgentsItem(actions: actions)
             LoginToggle(actions: actions)
             if actions.updates { UpdateItems(actions: actions) }
-            MenuItem(title: "Quit Agents", key: "⌘Q", shortcut: KeyboardShortcut("q"), action: actions.quit)
+            MenuItem(title: "Quit AgentBar", key: "⌘Q", shortcut: KeyboardShortcut("q"), action: actions.quit)
         }
         .padding(.vertical, 2)
     }

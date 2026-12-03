@@ -6,7 +6,7 @@ enum Glyph {
     /// `appearance` is for offscreen renders; in the menu bar the glyph resolves against the bar itself.
     static func image(for level: Level, appearance: NSAppearance? = nil) -> NSImage {
         let config = NSImage.SymbolConfiguration(pointSize: 14, weight: .medium)
-        let symbol = NSImage(systemSymbolName: "waveform.path.ecg", accessibilityDescription: "Agents")?
+        let symbol = NSImage(systemSymbolName: "waveform.path.ecg", accessibilityDescription: "AgentBar")?
             .withSymbolConfiguration(config) ?? NSImage()
         guard level >= .warn else {
             symbol.isTemplate = true

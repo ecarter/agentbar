@@ -207,7 +207,7 @@ made=$(plutil -extract CFBundleShortVersionString raw $APP/Contents/Info.plist)
 [[ $made == $VERSION ]] || fail "the app was built as version $made, not $VERSION"
 built=$(plutil -extract CFBundleIdentifier raw $APP/Contents/Info.plist)
 [[ $built == $BUNDLE_ID ]] || fail "the app was built as $built, not $BUNDLE_ID"
-for pair in "CFBundleVersion $BUILD" "SUFeedURL $FEED_URL" "SUPublicEDKey $ED_KEY" "SURequireSignedFeed true" "SUVerifyUpdateBeforeExtraction true"; do
+for pair in "CFBundleName AgentBar" "CFBundleVersion $BUILD" "SUFeedURL $FEED_URL" "SUPublicEDKey $ED_KEY" "SURequireSignedFeed true" "SUVerifyUpdateBeforeExtraction true"; do
   got=$(plutil -extract ${pair%% *} raw $APP/Contents/Info.plist 2>/dev/null) || got=missing
   [[ $got == ${pair#* } ]] || fail "the app's ${pair%% *} is $got, not ${pair#* }"
 done

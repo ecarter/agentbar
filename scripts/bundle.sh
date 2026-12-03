@@ -46,7 +46,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
   <key>CFBundleIdentifier</key><string>$bundle_id</string>
-  <key>CFBundleName</key><string>Agents</string>
+  <key>CFBundleName</key><string>AgentBar</string>
   <key>CFBundleExecutable</key><string>AgentBar</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleIconName</key><string>AppIcon</string>
