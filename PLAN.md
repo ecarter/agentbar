@@ -5,8 +5,6 @@ It is a failure alarm first and a control panel second: launchd records very lit
 LaunchAgent failures are silent (a crash loop that KeepAlive hides, a nightly job that exits 0
 having made nothing, a notification step that fails while its script still exits 0).
 
-Design: `design/agentbar.pen` (pen.dev), with 2x PNG exports in `design/exports/`.
-
 ## Scope
 
 Managed agents are found in `~/Library/LaunchAgents` and narrowed by the `include` and `exclude`

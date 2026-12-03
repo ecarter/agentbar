@@ -1,7 +1,7 @@
 import AgentBarCore
 import SwiftUI
 
-/// Colors from the design tokens in design/agentbar.pen.
+/// Colors from the design tokens.
 enum Palette {
     static let desk = Color(hex: 0x0E0F13)
     static let panel = Color(hex: 0x1E1F24)
