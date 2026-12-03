@@ -39,9 +39,9 @@ fi
 
 SITE=${2:-}
 [[ -d $SITE ]] || fail "no site folder: $SITE"
-path=${URL#https://*/}
-dest=$SITE/${path%/*}
-[[ ${path%/*} != $path ]] || dest=$SITE
+under=${URL#https://*/}
+dest=$SITE/${under%/*}
+[[ ${under%/*} != $under ]] || dest=$SITE
 mkdir -p $dest
 # The DMG first, so the feed never names a file that isn't there.
 cp $FEED/$DMG $dest/
