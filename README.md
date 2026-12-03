@@ -149,7 +149,7 @@ The menu states in `--render` use made-up example agents (`Sources/AgentBar/Demo
 
 ## Releasing
 
-A release checks once a day for a newer version and shows it as a row in the menu; nothing is installed without a click, and "Check for updates automatically" turns the checks off. A check is a plain request for the update feed and sends no profile of the Mac. A copy you build yourself has no updater. Updates replace the app, not `agentbar-run`.
+A release checks once a day for a newer version and opens a window when there is one, with a row in the menu until you install or skip it; nothing is installed without a click, and "Check for updates automatically" turns the checks off. A check is a plain request for the update feed and sends no profile of the Mac. A copy you build yourself has no updater. Updates replace the app, not `agentbar-run`.
 
 `scripts/release.sh` builds from a clean commit, signs the app and `agentbar-run` with a Developer ID and the hardened runtime, runs the tests and the launch and wrapper checks on the signed copies, notarizes and staples the app, packages both with the license as `.build/dist/AgentBar-<version>.dmg`, then signs, notarizes and staples the DMG. It builds an export of the commit, so changes made meanwhile stay out, and never overwrites a finished release. It doesn't publish or install anything. The top of the script lists the one-time setup; the version is set in `scripts/bundle.sh`, and it refuses the `com.example` identifier.
 

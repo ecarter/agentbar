@@ -3,14 +3,17 @@ import AppKit
 import Observation
 import Sparkle
 
-/// Updates through Sparkle. A check that finds one adds a row to the menu and nothing else: no
-/// window at login, no focus taken, no badge, since amber and red mean agents. Sparkle's own
-/// window only opens on a click, and nothing installs without one.
+/// Updates through Sparkle. A scheduled check that finds one opens Sparkle's window: in front right
+/// after launch, later behind other windows without taking focus. The menu mentions it too, until
+/// it's installed or skipped. Nothing installs without a click, and there's no badge, since amber
+/// and red mean agents.
 @MainActor @Observable
-final class Updater: NSObject, SPUStandardUserDriverDelegate {
-    /// The version waiting, as the menu shows it.
-    private(set) var available: String?
+final class Updater: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate {
+    private var notice = UpdateNotice()
     @ObservationIgnored private var controller: SPUStandardUpdaterController!
+
+    /// The version waiting, as the menu shows it.
+    var available: String? { notice.version }
 
     /// Nil for a copy that doesn't update itself (see `UpdatePolicy`).
     static func make() -> Updater? {
@@ -20,7 +23,7 @@ final class Updater: NSObject, SPUStandardUserDriverDelegate {
 
     private override init() {
         super.init()
-        controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: self)
+        controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: self, userDriverDelegate: self)
     }
 
     var automatic: Bool {
@@ -28,25 +31,30 @@ final class Updater: NSObject, SPUStandardUserDriverDelegate {
         set { controller.updater.automaticallyChecksForUpdates = newValue }
     }
 
-    /// Also how a found update is opened: Sparkle brings the one it already has to the front.
+    /// Also how a found update is opened again: Sparkle brings the one it already has to the front.
     func check() {
         NSApp.activate()
         controller.checkForUpdates(nil)
     }
 
+    /// The menu row is the reminder; Sparkle still shows its own window.
     nonisolated var supportsGentleScheduledUpdateReminders: Bool { true }
 
-    nonisolated func standardUserDriverShouldHandleShowingScheduledUpdate(_ update: SUAppcastItem, andInImmediateFocus immediateFocus: Bool) -> Bool {
-        false
+    nonisolated func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        let version = item.displayVersionString
+        MainActor.assumeIsolated { notice.found(version) }
     }
 
-    nonisolated func standardUserDriverWillHandleShowingUpdate(_ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem, state: SPUUserUpdateState) {
-        guard !handleShowingUpdate else { return }
-        let version = update.displayVersionString
-        MainActor.assumeIsolated { available = version }
+    nonisolated func updaterDidNotFindUpdate(_ updater: SPUUpdater) {
+        MainActor.assumeIsolated { notice.foundNothing() }
     }
 
-    nonisolated func standardUserDriverWillFinishUpdateSession() {
-        MainActor.assumeIsolated { available = nil }
+    nonisolated func updater(_ updater: SPUUpdater, userDidMake choice: SPUUserUpdateChoice, forUpdate updateItem: SUAppcastItem, state: SPUUserUpdateState) {
+        let made: UpdateNotice.Choice = switch choice {
+        case .skip: .skip
+        case .install: .install
+        default: .remindLater
+        }
+        MainActor.assumeIsolated { notice.chose(made) }
     }
 }
