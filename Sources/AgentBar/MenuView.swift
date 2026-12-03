@@ -104,6 +104,7 @@ struct MenuView: View {
         VStack(spacing: 0) {
             ChooseAgentsItem(actions: actions)
             LoginToggle(actions: actions)
+            if actions.updates { UpdateItems(actions: actions) }
             MenuItem(title: "Quit Agents", key: "⌘Q", shortcut: KeyboardShortcut("q"), action: actions.quit)
         }
         .padding(.vertical, 2)
@@ -389,6 +390,27 @@ struct LoginToggle: View {
             on = actions.loginItemOn()
             note = note ?? actions.loginNote()
         }
+    }
+}
+
+/// Check for updates, or the update that a check found, and the automatic-checks toggle.
+struct UpdateItems: View {
+    let actions: MenuActions
+    @State private var automatic = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let version = actions.availableUpdate() {
+                MenuItem(title: "Version \(version) available…", action: actions.checkForUpdates)
+            } else {
+                MenuItem(title: "Check for updates…", action: actions.checkForUpdates)
+            }
+            MenuItem(title: automatic ? "Check for updates automatically  ✓" : "Check for updates automatically") {
+                actions.setAutomaticUpdateChecks(!automatic)
+                automatic = actions.automaticUpdateChecks()
+            }
+        }
+        .onAppear { automatic = actions.automaticUpdateChecks() }
     }
 }
 

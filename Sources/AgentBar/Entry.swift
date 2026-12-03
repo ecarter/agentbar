@@ -91,6 +91,18 @@ struct Entry {
             try? png?.write(to: dir.appendingPathComponent("\(name).png"))
             print("wrote \(name).png")
         }
+        for (name, version) in [("updates", nil), ("update-available", "9.9")] as [(String, String?)] {
+            var actions = MenuActions.none
+            actions.updates = true
+            actions.availableUpdate = { version }
+            let r = ImageRenderer(content: MenuView(snapshot: Demo.states[0].1, actions: actions)
+                .background(Palette.desk).environment(\.colorScheme, .dark))
+            r.scale = 2
+            if let cg = r.cgImage, let png = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]) {
+                try? png.write(to: dir.appendingPathComponent("\(name).png"))
+                print("wrote \(name).png")
+            }
+        }
         let pickerLive = ((try? Registry.load(from: config)) ?? Registry()).choices(found: Discovery.scan())
         for (name, list) in [("choose-agents", Demo.choices), ("choose-agents-live", pickerLive)] {
             let r = ImageRenderer(content: AgentPicker(actions: .none, fixed: list).background(Palette.desk))

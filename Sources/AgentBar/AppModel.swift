@@ -18,6 +18,12 @@ struct MenuActions {
     var loginItem: (Bool) -> String? = { _ in nil }
     var loginItemOn: () -> Bool = { false }
     var loginNote: () -> String? = { nil }
+    /// Whether this copy updates itself; the rest only matter if it does.
+    var updates = false
+    var availableUpdate: @MainActor () -> String? = { nil }
+    var checkForUpdates: @MainActor () -> Void = {}
+    var automaticUpdateChecks: @MainActor () -> Bool = { false }
+    var setAutomaticUpdateChecks: @MainActor (Bool) -> Void = { _ in }
     var refresh: () -> Void = {}
     var quit: () -> Void = {}
 
@@ -29,6 +35,7 @@ final class AppModel {
     private(set) var snapshot = Snapshot(statuses: [], at: Date())
     /// A launch-at-login problem from startup, shown under the toggle.
     @ObservationIgnored private let loginNote = LoginItem.applyDefault()
+    @ObservationIgnored private let updater = Updater.make()
     @ObservationIgnored private let monitor = Monitor()
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var polling = false
@@ -112,6 +119,11 @@ final class AppModel {
             loginItem: { LoginItem.set($0) },
             loginItemOn: { LoginItem.on },
             loginNote: { [loginNote] in loginNote },
+            updates: updater != nil,
+            availableUpdate: { [updater] in updater?.available },
+            checkForUpdates: { [updater] in updater?.check() },
+            automaticUpdateChecks: { [updater] in updater?.automatic ?? false },
+            setAutomaticUpdateChecks: { [updater] in updater?.automatic = $0 },
             refresh: { [weak self] in self?.refresh() },
             quit: { NSApp.terminate(nil) }
         )
