@@ -23,18 +23,21 @@ public struct Snapshot: Sendable {
         statuses.flatMap { s in s.setup.filter { !$0.ignored }.map { (s, $0) } }
     }
 
-    /// The header line: "1 failing · 1 setup warning", "all good · 1 waiting", "11 agents · all good".
+    /// The header line: "1 failing · 1 setup warning", "all good · 1 waiting · 2 paused", "11 agents · all good".
     public var summary: String {
         let bad = statuses.filter { $0.level == .bad }.count
         let warn = statuses.filter { $0.level == .warn }.count
-        let idle = statuses.filter { $0.level == .idle }.count
+        let paused = statuses.filter { $0.level == .idle && $0.paused }.count
+        let idle = statuses.filter { $0.level == .idle && !$0.paused }.count
         let setupCount = setup.count
         var parts: [String] = []
         if bad > 0 { parts.append("\(bad) failing") }
         if warn > 0 { parts.append("\(warn) \(warn == 1 ? "needs" : "need") a look") }
         if setupCount > 0 { parts.append("\(setupCount) setup warning\(setupCount == 1 ? "" : "s")") }
         if parts.isEmpty {
-            return idle > 0 ? "all good · \(idle) waiting" : "\(statuses.count) agent\(statuses.count == 1 ? "" : "s") · all good"
+            let quiet = [idle > 0 ? "\(idle) waiting" : nil, paused > 0 ? "\(paused) paused" : nil].compactMap { $0 }
+            return quiet.isEmpty ? "\(statuses.count) agent\(statuses.count == 1 ? "" : "s") · all good"
+                : (["all good"] + quiet).joined(separator: " · ")
         }
         return parts.joined(separator: " · ")
     }

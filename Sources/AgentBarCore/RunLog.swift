@@ -21,10 +21,16 @@ public struct JobRun: Equatable, Sendable {
         self.link = link
     }
 
+    /// A job that is switched off on purpose says so with a result line that starts "paused:".
+    public var paused: Bool { result?.hasPrefix("paused:") ?? false }
+
     /// How the run reads as a bar: a run with no end is bad unless it is the one running now.
+    /// A paused run is grey, even when it also warns: a pause left on for weeks shouldn't keep the
+    /// menu bar amber and bury a real problem.
     public func level(running: Bool) -> Level {
         guard let exit else { return running ? .idle : .bad }
         if exit != .code(0) { return .bad }
+        if paused { return .idle }
         return warn ? .warn : .ok
     }
 

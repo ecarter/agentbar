@@ -54,6 +54,8 @@ public struct AgentStatus: Identifiable, Sendable {
     public var lastRun: Date?
     /// A job's runs from the wrapper's log, oldest first; empty without the wrapper.
     public var runs: [JobRun]
+    /// A job whose last run said "paused:": grey, and counted apart from the ones waiting.
+    public var paused = false
 
     public var id: String { entry.label }
 
@@ -186,7 +188,9 @@ public enum Rules {
         if let last {
             switch last.exit {
             case nil: (s.level, s.detail) = (.bad, "last run cut off · no exit recorded")
-            case .code(0)?: (s.level, s.detail) = (last.warn ? .warn : .ok, last.result ?? "last run exited 0")
+            case .code(0)?:
+                (s.level, s.detail) = (last.level(running: false), last.result ?? "last run exited 0")
+                s.paused = last.paused
             case let exit?:
                 (s.level, s.detail) = (.bad, ["last run \(describe(exit))", last.result].compactMap { $0 }.joined(separator: " · "))
             }
