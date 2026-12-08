@@ -1,6 +1,7 @@
 #!/bin/bash
 # Checks that AgentBar never opens a stray menu bar copy: --help and unknown flags exit,
-# and a second menu bar launch exits while another copy holds the lock.
+# a second menu bar launch exits while another copy holds the lock, and a copy that is not
+# installed never asks macOS about launch at login.
 # Usage: scripts/test-entry.sh [path/to/AgentBar]   (default .build/debug/AgentBar)
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -24,6 +25,8 @@ run --help;          expect "--help"          0 "usage: AgentBar"
 run -h;              expect "-h"              0 "usage: AgentBar"
 run --nope;          expect "unknown flag"    2 "unknown option --nope"
 run --dump --verbose; expect "unknown + known" 2 "unknown option --verbose"
+# A copy that isn't installed must not ask SMAppService: asking moves the login item to it.
+run --login-item;    expect "not installed"   0 "launch at login: not asked"
 
 # Hold the lock the way a running copy would, then try to start a second one.
 python3 -c 'import fcntl,os,sys,time

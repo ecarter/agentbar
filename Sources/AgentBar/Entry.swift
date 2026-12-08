@@ -44,7 +44,7 @@ struct Entry {
             print("installed copy: \(LoginItem.isInstalledCopy)")
             if let problem = LoginItem.installProblem { print("not installed: \(problem)") }
             if let other = LoginItem.otherCopy { print("another copy: \(other.path)") }
-            print("launch at login: \(LoginItem.status)")
+            print("launch at login: \(LoginItem.status ?? "not asked: only the installed copy asks macOS, since asking moves the login item to the copy that asks")")
         } else if let i = args.firstIndex(of: "--render"), i + 1 < args.count {
             MainActor.assumeIsolated { render(to: URL(fileURLWithPath: args[i + 1])) }
         } else {

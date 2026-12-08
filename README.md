@@ -135,7 +135,9 @@ by git). Keep it the same from one build to the next: launch at login and the ap
 tied to it.
 
 Check the registration with `AgentBar.app/Contents/MacOS/AgentBar --login-item` in whichever
-Applications folder holds it.
+Applications folder holds it. Only that copy asks macOS: any copy that asks, even just for the
+status, becomes the one that launches at login. A copy on a DMG or in `.build/` never asks, so it
+can't leave the login item pointing at a disk that has been ejected.
 
 The binary has two modes for working without the menu:
 
