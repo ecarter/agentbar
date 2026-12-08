@@ -25,7 +25,7 @@ second click. Agents marked view only are shown but never changed.
 | Color | Meaning |
 |---|---|
 | Green | Running, or last run fine |
-| Grey | Waiting, and that is expected (a drive not mounted, a job inside its grace window) |
+| Grey | Waiting, and that is expected (a drive not mounted, a job inside its grace window), or paused on purpose |
 | Amber | Ran but needs a look; a setup warning |
 | Red | Failing |
 
@@ -77,10 +77,13 @@ same code, or the same signal), so launchd sees no difference. A failure to writ
 stops the job, and a missing command exits 127.
 
 A job can add its own result: it writes one line to the file named by `$AGENTBAR_RESULT`,
-optionally followed by a line `warn` (shown amber) and a link.
+optionally followed by a line `warn` (shown amber) and a link. A job switched off on purpose says
+so with a line that starts `paused:`, which shows grey even with `warn`, so a long pause doesn't
+keep the menu bar amber. It still has to run and exit 0 at its time, or it reads overdue.
 
 ```sh
 printf '%s\n' "6 frames · 2.1 GB" > "$AGENTBAR_RESULT"
+printf '%s\n' "paused: catching up on reviews" > "$AGENTBAR_RESULT"
 ```
 
 `scripts/bundle.sh --install` installs it to `~/.local/bin/agentbar-run`.
