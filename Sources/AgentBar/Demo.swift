@@ -37,7 +37,17 @@ enum Demo {
                                        runs: Array(week.dropLast()) + [JobRun(start: week.last!.start)])),
          ("detail-ignored", status(.ok, "Shared router", .service, "running · view only", "5h",
                                    setup: [SetupProblem(level: .warn, text: "pins nvm node v20.19.4", ignored: true)])),
-         ("detail-service", status(.bad, "Chat bridge", .service, "restarted 14× in 10 min · exit 1", "now"))]
+         ("detail-service", status(.bad, "Chat bridge", .service, "restarted 14× in 10 min · exit 1", "now")),
+         ("detail-job-stuck", stuck)]
+    }
+
+    /// A job launchd won't start until it is reloaded: the submenu offers Reload, not Run now.
+    static var stuck: AgentStatus {
+        var s = status(.bad, "Timelapse", .job, "spawn failed · stuck until reloaded", "01:30",
+                       runs: Array(week.dropLast()))
+        s.info?.jobState = "spawn failed"
+        s.info?.lastExit = .code(78)
+        return s
     }
 
     static let jobs = [

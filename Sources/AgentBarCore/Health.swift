@@ -107,6 +107,10 @@ public enum Rules {
         case .service: service(&s, info, restarts, probe)
         case .job: job(&s, info, probe)
         }
+        // Not a failure of the job's own code, which never started: say so, since the fix is a reload.
+        if info.stuck, !info.running {
+            (s.level, s.detail) = (.bad, "spawn failed · stuck until reloaded")
+        }
         return s
     }
 

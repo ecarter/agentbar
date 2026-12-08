@@ -33,6 +33,8 @@ public struct ServiceInfo: Equatable, Sendable {
     /// launchd's "last exit reason", e.g. OS_REASON_CODESIGNING when macOS killed the program at launch.
     /// launchd drops the line once the job exits normally again.
     public var lastExitReason: String?
+    /// launchd's "job state", e.g. "exited" or "spawn failed".
+    public var jobState: String?
     public var plistPath: String?
     public var program: String?
     public var arguments: [String]
@@ -59,6 +61,12 @@ public struct ServiceInfo: Equatable, Sendable {
 
     /// macOS refused to start the program (code signing / launch constraints), so the job never ran.
     public var killedAtLaunch: Bool { lastExitReason == "OS_REASON_CODESIGNING" }
+
+    /// launchd can't start the job at all until it is reloaded: "spawn failed" with exit 78 (EX_CONFIG).
+    /// Seen 2026-11-18 on four jobs after their program was replaced; later fires and kickstarts
+    /// fail the same way, and bootout + bootstrap clears it. A kill at launch also leaves
+    /// "spawn failed", but with OS_REASON_CODESIGNING and no exit code, and that one passes.
+    public var stuck: Bool { jobState == "spawn failed" && lastExit == .code(78) }
 }
 
 public enum LaunchctlParser {
@@ -110,8 +118,10 @@ public enum LaunchctlParser {
             case "stdout path": info.stdoutPath = v
             case "stderr path": info.stderrPath = v
             case "last exit reason": info.lastExitReason = v
+            case "job state": info.jobState = v
             case "last exit code":
-                if let n = Int(v) { info.lastExit = .code(n) }
+                // "0", "(never exited)", or a code with its name: "78: EX_CONFIG".
+                if let n = Int(v.prefix { $0 != ":" }) { info.lastExit = .code(n) }
             case "last terminating signal":
                 // "Terminated: 15"
                 if let n = v.split(separator: ":").last.flatMap({ Int($0.trimmingCharacters(in: .whitespaces)) }) {

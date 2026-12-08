@@ -1,13 +1,14 @@
 import Foundation
 
 public enum AgentAction: String, Sendable, CaseIterable {
-    case runNow, restart, disable, enable
+    case runNow, restart, reload, disable, enable
 
     /// A stopped service is started; a job is run.
     public func title(for kind: AgentKind) -> String {
         switch self {
         case .runNow: kind == .service ? "Start" : "Run now"
         case .restart: "Restart"
+        case .reload: "Reload"
         case .disable: "Disable"
         case .enable: "Enable"
         }
@@ -18,6 +19,7 @@ public enum AgentAction: String, Sendable, CaseIterable {
         switch self {
         case .runNow: "Started"
         case .restart: "Restarted"
+        case .reload: "Reloaded"
         case .disable: "Disabled"
         case .enable: "Enabled"
         }
@@ -60,6 +62,8 @@ public enum Control {
     public static func available(for s: AgentStatus) -> [AgentAction] {
         guard !s.entry.viewOnly else { return [] }
         guard let info = s.info else { return [.enable] }
+        // Run now and Start fail the same way until launchd reloads the job.
+        if info.stuck, !info.running { return [.reload, .disable] }
         switch s.entry.kind {
         case .job: return info.running ? [.disable] : [.runNow, .disable]
         case .service: return info.running ? [.restart, .disable] : [.runNow, .disable]
@@ -73,12 +77,14 @@ public enum Control {
 
     /// Each action as the launchctl calls it takes, run in order.
     /// Disable unloads now and keeps it off at login; Enable reverses both. Not `unload -w`.
+    /// Reload unloads and loads the same plist, which clears a stuck "spawn failed"; it runs nothing.
     public static func commands(_ action: AgentAction, label: String, plist: String,
                                 uid: uid_t = getuid()) -> [[String]] {
         let target = "gui/\(uid)/\(label)"
         switch action {
         case .runNow: return [["kickstart", target]]
         case .restart: return [["kickstart", "-k", target]]
+        case .reload: return [["bootout", target], ["bootstrap", "gui/\(uid)", plist]]
         case .disable: return [["bootout", target], ["disable", target]]
         case .enable: return [["enable", target], ["bootstrap", "gui/\(uid)", plist]]
         }

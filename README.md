@@ -17,7 +17,8 @@ turns the menu bar glyph amber or red when something is wrong.
 - **Services**: the always-running agents, as a grid of dots while they are healthy.
 - **Setup**: problems found in the plists themselves.
 
-Click any agent for its submenu: Run now or Start, Restart, Disable or Enable, links to its review
+Click any agent for its submenu: Run now or Start, Restart, Reload (for a job macOS won't start),
+Disable or Enable, links to its review
 page, its log and its plist, and Stop watching. Disable, and Run now on a nightly job, take a
 second click. Agents marked view only are shown but never changed.
 
@@ -94,15 +95,18 @@ different pinned version, shows again.
 ## When macOS won't launch a job
 
 Replacing `agentbar-run` can leave a job that macOS refuses to start. The job's own code never
-runs, so its log and run history stay silent and the menu shows it as overdue ("no run yet").
-Later scheduled runs fail the same way, so it needs a reload.
+runs, so its log and run history stay silent. Later scheduled runs fail the same way, so it needs
+a reload. The menu shows it in red as "spawn failed · stuck until reloaded", and its submenu offers
+Reload in place of Run now. Reload does the two `launchctl` calls below. By hand:
 
 ```sh
 launchctl print gui/$UID/<label> | grep -E 'last exit code|job state|properties'
 ```
 
-The signs are `last exit code = 78: EX_CONFIG`, `job state = spawn failed` and `needs LWCR update`
-in `properties`. To clear it:
+The signs are `last exit code = 78: EX_CONFIG` together with `job state = spawn failed`. A launch
+that macOS killed once also reads `spawn failed`, but with `last exit reason = OS_REASON_CODESIGNING`
+and no exit code, and the next launch usually works. `needs LWCR update` in `properties` shows on
+healthy jobs too. To clear it:
 
 ```sh
 launchctl bootout gui/$UID/<label>

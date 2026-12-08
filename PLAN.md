@@ -50,7 +50,8 @@ optional `warn` and a review link.
 
 Problems float to a "Needs attention" section; Tonight shows each job's last result line and
 finish time; healthy services collapse to a two-column dot grid. Per-agent submenu: last 7 runs,
-last result, Run now (`launchctl kickstart`), Restart (`kickstart -k`), Open review page, Open log,
+last result, Run now (`launchctl kickstart`), Restart (`kickstart -k`), Reload for a job stuck at
+"spawn failed" with exit 78 (`bootout`+`bootstrap`, offered in place of Run now), Open review page, Open log,
 Show plist, Disable/Enable (`bootout`+`disable`, `enable`+`bootstrap`; not `unload -w`). The glyph
 is a plain template image unless something is amber or red; a macOS notification fires only on a
 change to red.

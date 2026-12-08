@@ -1,7 +1,9 @@
 import Foundation
 
 /// After `agentbar-run` is replaced, macOS kills the next launch of a job that runs it
-/// (OS_REASON_CODESIGNING), and the launch after that works. The kill lands before the job starts,
+/// (OS_REASON_CODESIGNING), and the launch after that usually works. Not always: a job can stay
+/// stuck ("spawn failed", exit 78) until it is reloaded, and running it again can't help. A stuck
+/// job offers Reload in place of Run now, so the check below leaves it alone. The kill lands before the job starts,
 /// so launching it again at once is the same scheduled run, a poll late. Only a fire from the last
 /// `window` counts: a kill found later stays red rather than running a nightly at midday.
 public struct Relaunch: Sendable {

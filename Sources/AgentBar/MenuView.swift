@@ -154,7 +154,7 @@ struct AgentRow: View {
     /// A failing service gets its fix right on the row: one click to restart a crash loop.
     private var quick: AgentAction? {
         guard tinted, status.entry.kind == .service, status.level == .bad else { return nil }
-        return Control.available(for: status).first { $0 == .restart || $0 == .runNow }
+        return Control.available(for: status).first { $0 == .restart || $0 == .runNow || $0 == .reload }
     }
 
     var body: some View {
@@ -243,6 +243,7 @@ struct ActionItem: View {
         switch action {
         case .runNow: "play"
         case .restart: "arrow.counterclockwise"
+        case .reload: "arrow.triangle.2.circlepath"
         case .disable, .enable: "power"
         }
     }
@@ -458,7 +459,7 @@ struct AgentDetail: View {
                 .padding(EdgeInsets(top: 0, leading: 10, bottom: 6, trailing: 10))
             }
             Separator()
-            ForEach(available.filter { $0 == .runNow || $0 == .restart }, id: \.self) {
+            ForEach(available.filter { $0 == .runNow || $0 == .restart || $0 == .reload }, id: \.self) {
                 ActionItem(action: $0, status: status, actions: actions, result: $result)
             }
             if let url = status.entry.url.flatMap(URL.init(string:)) {
