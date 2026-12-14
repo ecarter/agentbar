@@ -4,3 +4,4 @@
 design/
 .bundle-id
 .update-feed
+spikes/*/build/
