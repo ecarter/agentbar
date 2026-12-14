@@ -9,7 +9,7 @@ Apple Development identity and launched with `open`, in two builds:
   for `~/Library/LaunchAgents/`, `~/.local/state/agentbar/` and `~/Library/Logs/`. App Review
   can refuse temporary exceptions; they need a written justification.
 
-Rerun with `spikes/sandbox-probe/build.sh`, then `probe.sh <store|exceptions> checks` or
+Rerun with `spikes/sandbox-probe/build.sh`, then `probe.sh <store|exceptions> checks <label> [port]` or
 `probe.sh <variant> control <launchctl args>`.
 
 ## Short answer
